@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FaceMark - Smart Face Attendance System</title>
+<style>
+  :root{
+    --bg:#f3f6fb; --card:#ffffff; --ink:#16202e; --muted:#657489; --border:#e1e8f1;
+    --brand:#4f46e5; --brand2:#7c3aed; --brand-soft:#eceafd;
+    --ok:#16a34a; --ok-soft:#dcfce7; --bad:#dc2626; --bad-soft:#fee2e2; --warn:#d97706; --warn-soft:#fef3c7;
+    --shadow:0 6px 24px rgba(30,41,80,.08);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0e1424; --card:#161e33; --ink:#e8edf8; --muted:#93a1ba; --border:#26314d;
+      --brand-soft:#262456; --ok-soft:#10301d; --bad-soft:#3a1717; --warn-soft:#3a2a0d;
+      --shadow:0 6px 24px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5;min-height:100vh}
+  button{font-family:inherit}
+
+  /* Header */
+  header{background:linear-gradient(120deg,var(--brand),var(--brand2));color:#fff;position:sticky;top:0;z-index:20;box-shadow:0 4px 18px rgba(79,70,229,.35)}
+  .hwrap{max-width:1060px;margin:0 auto;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .logo{display:flex;align-items:center;gap:10px}
+  .logo .ic{width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.2);display:grid;place-items:center;font-size:22px}
+  .logo h1{margin:0;font-size:1.25rem;letter-spacing:.2px}
+  .logo small{display:block;opacity:.85;font-size:.75rem;margin-top:-2px}
+  .pill{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.18);padding:6px 12px;border-radius:999px;font-size:.82rem}
+  .dot{width:9px;height:9px;border-radius:50%;background:#fbbf24;animation:pulse 1.2s infinite}
+  .dot.ready{background:#4ade80;animation:none}
+  .dot.err{background:#f87171;animation:none}
+  @keyframes pulse{50%{opacity:.3}}
+
+  nav{max-width:1060px;margin:0 auto;padding:0 12px;display:flex;gap:4px;overflow-x:auto}
+  nav button{background:transparent;border:0;color:#fff;opacity:.8;padding:11px 14px;font-size:.92rem;font-weight:600;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+  nav button:hover{opacity:1}
+  nav button.active{opacity:1;border-bottom-color:#fff}
+
+  main{max-width:1060px;margin:0 auto;padding:18px 16px 60px}
+  .view{display:none;animation:fade .25s ease}
+  .view.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:var(--shadow)}
+  .card h2{margin:0 0 4px;font-size:1.1rem}
+  .sub{color:var(--muted);font-size:.88rem;margin:0 0 14px}
+  .grid{display:grid;gap:16px}
+  .g4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+  .g2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+
+  /* Stat cards */
+  .stat{display:flex;align-items:center;gap:14px}
+  .stat .ico{width:50px;height:50px;border-radius:14px;display:grid;place-items:center;font-size:24px}
+  .stat b{font-size:1.7rem;display:block;line-height:1.1}
+  .stat span{color:var(--muted);font-size:.85rem}
+
+  /* Banner */
+  .banner{padding:12px 14px;border-radius:12px;margin-bottom:14px;font-size:.9rem;display:none}
+  .banner.show{display:block}
+  .banner.err{background:var(--bad-soft);color:var(--bad)}
+  .banner.info{background:var(--brand-soft);color:var(--brand)}
+
+  /* Camera */
+  .cam{position:relative;background:#0b1020;border-radius:14px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center}
+  .cam video{width:100%;height:100%;display:block;transform:scaleX(-1);object-fit:cover}
+  .cam canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .cam .off{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#9fb0d0;padding:20px;font-size:.95rem}
+  .cam.on .off{display:none}
+  .scan{position:absolute;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,#60a5fa,transparent);top:0;animation:scan 2.4s linear infinite;display:none}
+  .cam.on.scanning .scan{display:block}
+  @keyframes scan{from{top:0}to{top:100%}}
+  .camfoot{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+
+  /* Buttons & inputs */
+  .btn{border:0;border-radius:10px;padding:10px 18px;font-weight:600;font-size:.95rem;cursor:pointer;transition:.15s;display:inline-flex;align-items:center;gap:8px}
+  .btn.primary{background:linear-gradient(120deg,var(--brand),var(--brand2));color:#fff}
+  .btn.primary:hover{filter:brightness(1.08);transform:translateY(-1px)}
+  .btn.ghost{background:var(--brand-soft);color:var(--brand)}
+  .btn.danger{background:var(--bad-soft);color:var(--bad)}
+  .btn.ok{background:var(--ok);color:#fff}
+  .btn.sm{padding:6px 12px;font-size:.82rem;border-radius:8px}
+  .btn:disabled{opacity:.5;cursor:not-allowed;transform:none;filter:none}
+  label{display:block;font-size:.82rem;font-weight:600;color:var(--muted);margin:12px 0 5px}
+  input,select{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--ink);font-size:.95rem;font-family:inherit}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:1px}
+  textarea{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--ink);font-size:.95rem;font-family:inherit;resize:vertical;min-height:90px}
+  .chk{display:flex;align-items:center;gap:8px;font-size:.92rem;color:var(--ink);font-weight:600;margin:12px 0 5px;cursor:pointer}
+  .chk input{width:auto;margin:0}
+  .gear{background:rgba(255,255,255,.18);border:0;color:#fff;width:38px;height:38px;border-radius:50%;font-size:1.15rem;cursor:pointer;transition:.2s}
+  .gear:hover{background:rgba(255,255,255,.3);transform:rotate(45deg)}
+  .queue{display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:12px;margin-bottom:14px;background:var(--brand-soft);color:var(--ink)}
+  .queue.show{display:flex}
+  code{background:var(--brand-soft);padding:1px 5px;border-radius:5px}
+  .modal{position:fixed;inset:0;background:rgba(8,12,24,.6);display:none;align-items:flex-start;justify-content:center;padding:20px 14px;overflow:auto;z-index:60}
+  .modal.show{display:flex}
+  .modalbox{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;width:100%;max-width:460px;box-shadow:var(--shadow);margin:auto}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+
+  /* Steps / progress */
+  .steps{display:flex;gap:8px;margin:6px 0 4px;flex-wrap:wrap}
+  .step{font-size:.8rem;padding:4px 10px;border-radius:999px;background:var(--brand-soft);color:var(--brand);font-weight:600}
+  .progress{height:8px;background:var(--border);border-radius:8px;overflow:hidden;margin-top:12px}
+  .progress>span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--brand),var(--brand2));transition:width .2s}
+  .hint{font-size:.85rem;color:var(--muted);margin-top:10px}
+
+  /* Lists */
+  .list{display:grid;gap:8px;max-height:430px;overflow:auto}
+  .item{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--bg)}
+  .avatar{width:44px;height:44px;border-radius:50%;object-fit:cover;background:var(--brand-soft);display:grid;place-items:center;font-weight:700;color:var(--brand);flex:none}
+  .item .nm{font-weight:600;font-size:.95rem}
+  .item .mt{font-size:.8rem;color:var(--muted)}
+  .grow{flex:1;min-width:0}
+  .tag{font-size:.75rem;font-weight:700;padding:3px 10px;border-radius:999px}
+  .tag.p{background:var(--ok-soft);color:var(--ok)}
+  .tag.a{background:var(--bad-soft);color:var(--bad)}
+  .empty{text-align:center;color:var(--muted);padding:26px 10px;font-size:.92rem}
+  .empty .big{font-size:2.2rem;display:block;margin-bottom:6px}
+
+  /* Week chart */
+  .chart{display:flex;align-items:flex-end;gap:10px;height:150px;padding-top:10px}
+  .bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px;font-size:.75rem;color:var(--muted)}
+  .bar i{display:block;width:100%;max-width:46px;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,var(--brand2),var(--brand));min-height:4px}
+  .bar b{color:var(--ink);font-size:.8rem}
+
+  /* Table */
+  .tools{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:14px}
+  .tools>div{flex:1;min-width:150px}
+  table{width:100%;border-collapse:collapse;font-size:.9rem}
+  th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--border)}
+  th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.5px}
+  .tscroll{overflow-x:auto}
+
+  /* Toast */
+  #toasts{position:fixed;right:16px;bottom:16px;display:grid;gap:8px;z-index:50;max-width:calc(100vw - 32px)}
+  .toast{background:var(--card);border:1px solid var(--border);border-left:5px solid var(--ok);padding:12px 16px;border-radius:12px;box-shadow:var(--shadow);animation:fade .25s ease;font-size:.92rem}
+  .toast.err{border-left-color:var(--bad)}
+  .toast.warn{border-left-color:var(--warn)}
+
+  footer{text-align:center;color:var(--muted);font-size:.8rem;padding:10px 16px 30px}
+  @media(max-width:520px){.logo small{display:none}.card{padding:14px}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hwrap">
+    <div class="logo">
+      <div class="ic">🙂</div>
+      <div><h1>FaceMark</h1><small>Smart Face Attendance System</small></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <div class="pill"><span class="dot" id="dot"></span><span id="aiStatus">Loading AI models…</span></div>
+      <button class="gear" id="gearBtn" title="Settings" aria-label="Settings">⚙️</button>
+    </div>
+  </div>
+  <nav id="nav">
+    <button data-view="dash" class="active">📊 Dashboard</button>
+    <button data-view="attend">📷 Take Attendance</button>
+    <button data-view="register">➕ Register Student</button>
+    <button data-view="records">🗂️ Records</button>
+    <button data-view="low">⚠️ Low Attendance</button>
+  </nav>
+</header>
+
+<main>
+  <div class="banner err" id="errBanner"></div>
+  <div class="banner info" id="dayBanner"></div>
+
+  <!-- ============ DASHBOARD ============ -->
+  <section class="view active" id="dash">
+    <div class="grid g4" style="margin-bottom:16px">
+      <div class="card stat"><div class="ico" style="background:var(--brand-soft)">🎓</div><div><b id="sTotal">0</b><span>Registered students</span></div></div>
+      <div class="card stat"><div class="ico" style="background:var(--ok-soft)">✅</div><div><b id="sPresent">0</b><span>Present today</span></div></div>
+      <div class="card stat"><div class="ico" style="background:var(--bad-soft)">❌</div><div><b id="sAbsent">0</b><span>Absent today</span></div></div>
+      <div class="card stat"><div class="ico" style="background:var(--warn-soft)">📈</div><div><b id="sRate">0%</b><span>Today's attendance</span></div></div>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <h2>Today's attendance</h2>
+        <p class="sub" id="todayLabel"></p>
+        <div class="list" id="todayList"></div>
+      </div>
+      <div class="card">
+        <h2>Last 7 days</h2>
+        <p class="sub">Number of students present each day</p>
+        <div class="chart" id="weekChart"></div>
+        <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn primary" data-go="attend">📷 Start attendance</button>
+          <button class="btn ghost" data-go="register">➕ Add student</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TAKE ATTENDANCE ============ -->
+  <section class="view" id="attend">
+    <div class="grid g2">
+      <div class="card">
+        <h2>Live camera</h2>
+        <p class="sub">Look at the camera and blink once. Your face is recognised and attendance is marked automatically. (Photos cannot mark attendance.)</p>
+        <div class="cam" id="camA">
+          <video id="vidA" autoplay muted playsinline></video>
+          <canvas id="cvA"></canvas>
+          <div class="scan"></div>
+          <div class="off">📷<br>Camera is off.<br>Press “Start camera” to begin.</div>
+        </div>
+        <div class="camfoot">
+          <button class="btn primary" id="aStart">▶ Start camera</button>
+          <button class="btn danger" id="aStop" disabled>⏹ Stop</button>
+        </div>
+        <p class="hint" id="aHint">Tip: good light on your face and looking straight at the camera gives the best result.</p>
+      </div>
+      <div class="card">
+        <h2>Marked just now</h2>
+        <p class="sub" id="aSub">Students recognised in this session appear here.</p>
+        <div class="list" id="liveList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ REGISTER ============ -->
+  <section class="view" id="register">
+    <div class="grid g2">
+      <div class="card">
+        <h2>New student</h2>
+        <p class="sub">Fill in the details, then capture the face.</p>
+        <div class="steps"><span class="step">1 · Details</span><span class="step">2 · Start camera</span><span class="step">3 · Capture face</span></div>
+        <label for="rName">Student Name *</label>
+        <input id="rName" placeholder="e.g. Gaurav Sharma" maxlength="40">
+        <label for="rFather">Father's Name *</label>
+        <input id="rFather" placeholder="e.g. Rajesh Sharma" maxlength="40">
+        <label for="rRoll">Student Roll No. *</label>
+        <input id="rRoll" placeholder="e.g. 21BCA042" maxlength="20">
+        <label for="rEnroll">Enrollment Number *</label>
+        <input id="rEnroll" placeholder="e.g. 2100123456" maxlength="25">
+        <label for="rMobile">Mobile Number *</label>
+        <input id="rMobile" type="tel" inputmode="numeric" placeholder="10-digit mobile number" maxlength="10">
+        <label for="rEmail">Gmail *</label>
+        <input id="rEmail" type="email" placeholder="e.g. name@gmail.com" maxlength="60">
+        <label for="rAddress">Address *</label>
+        <input id="rAddress" placeholder="Village / Colony, City, State" maxlength="120">
+        <label for="rClass">Class / Section</label>
+        <input id="rClass" placeholder="e.g. BCA 2nd Year" maxlength="30">
+        <div class="camfoot" style="margin-top:16px">
+          <button class="btn ghost" id="rStart">▶ Start camera</button>
+          <button class="btn primary" id="rCapture" disabled>📸 Capture &amp; save</button>
+        </div>
+        <div class="progress"><span id="rProg"></span></div>
+        <p class="hint" id="rHint">The app takes 5 quick samples of your face. Slightly turn your head between samples for better accuracy.</p>
+      </div>
+      <div class="card">
+        <h2>Camera preview</h2>
+        <p class="sub">Make sure exactly one face is clearly visible.</p>
+        <div class="cam" id="camR">
+          <video id="vidR" autoplay muted playsinline></video>
+          <canvas id="cvR"></canvas>
+          <div class="off">📷<br>Camera is off.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ RECORDS ============ -->
+  <section class="view" id="records">
+    <div class="card" style="margin-bottom:16px">
+      <h2>Attendance sheet</h2>
+      <p class="sub">Pick a date to see who was present or absent. You can also correct it manually.</p>
+      <div class="tools">
+        <div><label for="fDate" style="margin-top:0">Date</label><input type="date" id="fDate"></div>
+        <div><label for="fSearch" style="margin-top:0">Search</label><input id="fSearch" placeholder="Name or roll number"></div>
+        <div style="flex:none;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn ghost" id="exportBtn">⬇ Export CSV</button>
+          <button class="btn primary" id="pdfBtn">📄 Download PDF</button>
+        </div>
+      </div>
+      <div class="tscroll">
+        <table>
+          <thead><tr><th>Student</th><th>Roll no.</th><th>Class</th><th>Status</th><th>Marked at (time)</th><th></th></tr></thead>
+          <tbody id="recBody"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="recEmpty" style="display:none"><span class="big">🗂️</span>No students registered yet.</div>
+    </div>
+
+    <div class="card">
+      <h2>Registered students</h2>
+      <p class="sub">Overall attendance percentage is calculated from the days on which attendance was taken.</p>
+      <div class="list" id="stuList"></div>
+    </div>
+  </section>
+  <!-- ============ LOW ATTENDANCE ============ -->
+  <section class="view" id="low">
+    <div class="card">
+      <h2 id="lowTitle">Students below limit</h2>
+      <p class="sub">Every student gets a notice with <b>their own</b> name, roll number and attendance %. Change the limit and message in ⚙️ Settings.</p>
+      <div class="tools">
+        <div style="max-width:220px"><label for="nChannel" style="margin-top:0">Send by</label>
+          <select id="nChannel"><option value="mail">✉️ Email</option><option value="sms">💬 SMS</option><option value="wa">🟢 WhatsApp</option></select></div>
+        <div style="flex:none;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn primary" id="nSendAll">📨 Send notice to all</button>
+          <button class="btn ghost" id="lowCopyMails">📋 Copy emails</button>
+          <button class="btn ghost" id="lowCopyNums">📋 Copy numbers</button>
+        </div>
+      </div>
+      <div class="queue" id="nQueue">
+        <b id="nQText"></b>
+        <span style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn ok sm" id="nOpen">Open &amp; send</button>
+          <button class="btn ghost sm" id="nSkip">Skip</button>
+          <button class="btn danger sm" id="nStop">Stop</button>
+        </span>
+      </div>
+      <div class="list" id="lowList"></div>
+      <p class="hint">Email can go to everyone automatically in one click after the one-time setup below. SMS and WhatsApp need a paid service to send fully automatically, so for them the app opens each student's own message one by one - you only press Send.</p>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <details>
+        <summary style="cursor:pointer;font-weight:700">⚙️ Automatic email setup (optional, free)</summary>
+        <p class="hint">Create a free account at emailjs.com, connect your Gmail, and make a template that uses these variables: <code>{{to_email}}</code> (To), <code>{{to_name}}</code>, <code>{{subject}}</code> and <code>{{message}}</code>. Then paste the three IDs here.</p>
+        <label for="ejService">Service ID</label><input id="ejService" placeholder="service_xxxxxxx">
+        <label for="ejTemplate">Template ID</label><input id="ejTemplate" placeholder="template_xxxxxxx">
+        <label for="ejKey">Public Key</label><input id="ejKey" placeholder="Your EmailJS public key">
+        <div class="btnrow"><button class="btn primary" id="saveEj">💾 Save</button></div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section class="view" id="settings">
+    <div class="grid g2">
+      <div class="card">
+        <h2>⏰ Attendance time &amp; weekly off</h2>
+        <p class="sub">Face attendance works only inside this time window.</p>
+        <label class="chk"><input type="checkbox" id="sLimitOn"> Allow attendance only between these times</label>
+        <div class="row2">
+          <div><label for="sStart">Opens at</label><input type="time" id="sStart"></div>
+          <div><label for="sEnd">Closes at</label><input type="time" id="sEnd"></div>
+        </div>
+        <label class="chk"><input type="checkbox" id="sSunday"> Sunday is a weekly off (no attendance)</label>
+        <div class="btnrow"><button class="btn primary" id="saveTiming">💾 Save</button></div>
+      </div>
+
+      <div class="card">
+        <h2>🎉 Holidays</h2>
+        <p class="sub">No attendance can be marked on these dates.</p>
+        <div class="row2">
+          <div><label for="hDate" style="margin-top:0">Date</label><input type="date" id="hDate"></div>
+          <div><label for="hReason" style="margin-top:0">Reason (optional)</label><input id="hReason" placeholder="e.g. Diwali" maxlength="40"></div>
+        </div>
+        <div class="btnrow"><button class="btn primary" id="hAdd">➕ Add holiday</button></div>
+        <div class="list" id="hList" style="margin-top:14px"></div>
+      </div>
+
+      <div class="card">
+        <h2>⚠️ Low attendance notice</h2>
+        <p class="sub">Students below the limit can be sent a notice by Email, SMS or WhatsApp.</p>
+        <div class="row2">
+          <div><label for="sThresh" style="margin-top:0">Minimum attendance %</label><input type="number" id="sThresh" min="1" max="100"></div>
+        </div>
+        <label for="sTemplate">Notice message</label>
+        <textarea id="sTemplate"></textarea>
+        <p class="hint">You can use: {name} {father} {roll} {percent} {threshold}</p>
+        <div class="btnrow"><button class="btn primary" id="saveNotice">💾 Save</button></div>
+        <p class="hint">The list of students below this limit and the "Send notice" buttons are on the <b>⚠️ Low Attendance</b> page.</p>
+      </div>
+
+      <div class="card">
+        <h2>📣 Message all students</h2>
+        <p class="sub">Write one message and send it to every registered student.</p>
+        <label for="mSubject" style="margin-top:0">Subject (for email)</label>
+        <input id="mSubject" placeholder="e.g. Important notice" maxlength="80">
+        <label for="mBody">Message</label>
+        <textarea id="mBody" placeholder="Type your message here…"></textarea>
+        <div class="btnrow">
+          <button class="btn primary" id="mMailAll">✉️ Email all (BCC)</button>
+          <button class="btn primary" id="mSmsAll">💬 SMS all</button>
+        </div>
+        <div class="btnrow">
+          <button class="btn ghost sm" id="mCopyMails">📋 Copy all emails</button>
+          <button class="btn ghost sm" id="mCopyNums">📋 Copy all numbers</button>
+        </div>
+        <p class="hint">Tip: SMS to many numbers works best on a phone. On a computer, use "Copy" and paste into your messaging tool.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>FaceMark · All data and face samples stay only in this browser (localStorage). Nothing is uploaded anywhere.</footer>
+<div class="modal" id="editModal" role="dialog" aria-modal="true" aria-labelledby="eTitle">
+  <div class="modalbox">
+    <h2 id="eTitle">✏️ Edit student</h2>
+    <p class="sub">Face data and past attendance stay unchanged.</p>
+    <label for="eName">Student Name *</label><input id="eName" maxlength="40">
+    <label for="eFather">Father's Name *</label><input id="eFather" maxlength="40">
+    <label for="eRoll">Student Roll No. *</label><input id="eRoll" maxlength="20">
+    <label for="eEnroll">Enrollment Number *</label><input id="eEnroll" maxlength="25">
+    <label for="eMobile">Mobile Number *</label><input id="eMobile" type="tel" inputmode="numeric" maxlength="10">
+    <label for="eEmail">Gmail *</label><input id="eEmail" type="email" maxlength="60">
+    <label for="eAddress">Address *</label><input id="eAddress" maxlength="120">
+    <label for="eClass">Class / Section</label><input id="eClass" maxlength="30">
+    <div class="btnrow"><button class="btn primary" id="eSave">💾 Save changes</button><button class="btn ghost" id="eCancel">Cancel</button></div>
+  </div>
+</div>
+<div id="toasts"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   FaceMark - Face Attendance System (single file)
+   Face detection + recognition: face-api.js (runs fully in the browser)
+   Matching: Euclidean distance between 128-number face descriptors
+   Storage:  localStorage
+   ===================================================================== */
+
+// Several CDNs: if one is blocked/slow on your network, the next one is tried automatically.
+const CDN_BASES = [
+  "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/",
+  "https://unpkg.com/@vladmandic/face-api@1.7.12/",
+  "https://fastly.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/",
+  "https://gcore.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/"
+];
+const MATCH_THRESHOLD = 0.5;   // lower = stricter
+const CONFIRM_FRAMES  = 3;     // consecutive frames needed before marking
+const SAMPLES_NEEDED  = 5;
+const DUP_THRESHOLD   = 0.42;  // registration: a sample counts as "same person" only if distance <= this (strict, so different people are not confused)
+const DUP_MIN_SAMPLES = 3;     // ...and at least this many of the 5 samples must match the SAME registered student
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ---------------- Storage ---------------- */
+const DEFAULT_SETTINGS = {
+  limitOn: false, start: "09:00", end: "17:00", sundayOff: false,
+  threshold: 75, holidays: [], ejService: "", ejTemplate: "", ejKey: "",
+  template: "Dear {name}, your attendance is {percent}, which is below the required {threshold}%. Please attend classes regularly and contact the college office if you have any problem."
+};
+const Store = {
+  mem: {students: [], attendance: {}, settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS))},
+  load(){
+    try{
+      this.mem.students   = JSON.parse(localStorage.getItem("fm_students")   || "[]");
+      this.mem.attendance = JSON.parse(localStorage.getItem("fm_attendance") || "{}");
+      this.mem.settings   = Object.assign(JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), JSON.parse(localStorage.getItem("fm_settings") || "{}"));
+      if(!Array.isArray(this.mem.settings.holidays)) this.mem.settings.holidays = [];
+    }catch(e){ /* keep empty */ }
+  },
+  save(){
+    try{
+      localStorage.setItem("fm_students",   JSON.stringify(this.mem.students));
+      localStorage.setItem("fm_attendance", JSON.stringify(this.mem.attendance));
+      localStorage.setItem("fm_settings",   JSON.stringify(this.mem.settings));
+    }catch(e){ toast("Could not save data (browser storage blocked or full).", "err"); }
+  },
+  get students(){ return this.mem.students; },
+  get attendance(){ return this.mem.attendance; },
+  get settings(){ return this.mem.settings; }
+};
+
+/* ---------------- Date helpers ---------------- */
+const pad = n => String(n).padStart(2, "0");
+const dateKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const timeNow = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+const prettyDate = key => { const [y,m,d] = key.split("-").map(Number); return new Date(y, m-1, d).toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"}); };
+
+/* ---------------- UI helpers ---------------- */
+function toast(msg, type = ""){
+  const t = document.createElement("div");
+  t.className = "toast " + type; t.textContent = msg;
+  $("toasts").appendChild(t);
+  setTimeout(() => t.remove(), 3800);
+}
+function beep(){
+  try{
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.value = 880; g.gain.value = 0.08;
+    o.connect(g); g.connect(ac.destination); o.start();
+    setTimeout(() => { o.stop(); ac.close(); }, 140);
+  }catch(e){}
+}
+function showError(msg){ const b = $("errBanner"); b.textContent = msg; b.classList.add("show"); }
+function initials(name){ return name.trim().split(/\s+/).map(w => w[0]).slice(0,2).join("").toUpperCase(); }
+function avatarHTML(s){
+  return s.photo ? `<img class="avatar" src="${s.photo}" alt="">` : `<div class="avatar">${esc(initials(s.name))}</div>`;
+}
+
+/* ---------------- AI models ---------------- */
+let modelsReady = false, modelsLoading = false;
+function loadScript(url, ms = 20000){
+  return new Promise((resolve, reject) => {
+    const el = document.createElement("script");
+    const t = setTimeout(() => { el.remove(); reject(new Error("timeout")); }, ms);
+    el.src = url;
+    el.onload  = () => { clearTimeout(t); resolve(); };
+    el.onerror = () => { clearTimeout(t); el.remove(); reject(new Error("blocked")); };
+    document.head.appendChild(el);
+  });
+}
+let usingCPU = false;
+function webglAvailable(){
+  try{
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  }catch(e){ return false; }
+}
+async function pickBackend(){
+  if(!faceapi.tf) return;
+  const tf = faceapi.tf;
+  let ok = false;
+  if(webglAvailable()){
+    try{ ok = (await tf.setBackend("webgl")) !== false; await tf.ready(); ok = ok && tf.getBackend() === "webgl"; }
+    catch(e){ ok = false; }
+  }
+  if(!ok){
+    await tf.setBackend("cpu"); await tf.ready();
+    usingCPU = true;
+    console.warn("WebGL not available - using slower CPU mode.");
+  }
+}
+async function loadModels(){
+  if(modelsReady || modelsLoading) return;
+  modelsLoading = true;
+  const dot = $("dot"), label = $("aiStatus");
+  dot.className = "dot"; $("errBanner").classList.remove("show");
+  let lastErr = null;
+  for(let i = 0; i < CDN_BASES.length; i++){
+    const base = CDN_BASES[i];
+    try{
+      label.textContent = "Loading AI models…" + (i ? ` (server ${i+1}/${CDN_BASES.length})` : "");
+      if(typeof faceapi === "undefined") await loadScript(base + "dist/face-api.js");
+      await pickBackend();
+      await Promise.all([
+        faceapi.nets.tinyFaceDetector.loadFromUri(base + "model/"),
+        faceapi.nets.faceLandmark68Net.loadFromUri(base + "model/"),
+        faceapi.nets.faceRecognitionNet.loadFromUri(base + "model/")
+      ]);
+      modelsReady = true; modelsLoading = false;
+      dot.className = "dot ready"; label.textContent = usingCPU ? "AI ready (CPU mode - slower)" : "AI ready";
+      return;
+    }catch(e){ lastErr = e; console.warn("Model source failed:", base, e); }
+  }
+  modelsLoading = false;
+  dot.className = "dot err"; label.textContent = "AI failed - click to retry";
+  showError("Face recognition library/models could not be downloaded (" + (lastErr && lastErr.message) + "). Check your internet (or try another network / turn off VPN / ad-blocker) and click the red status at the top to retry.");
+}
+$("dot").parentElement.style.cursor = "pointer";
+$("dot").parentElement.onclick = () => { if(!modelsReady) loadModels(); };
+
+/* ---------------- Camera ---------------- */
+class Cam{
+  constructor(video, canvas, box){
+    this.v = video; this.c = canvas; this.box = box; this.stream = null;
+    this.off = box.querySelector(".off"); this.offHTML = this.off.innerHTML;
+  }
+  fail(msg){ this.off.textContent = "⚠️ " + msg; }
+  async start(){
+    if(this.stream) return;
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      throw new Error(window.isSecureContext
+        ? "This browser does not support camera access. Please use the latest Chrome, Edge or Firefox."
+        : "Camera works only on a secure page. Open this file directly from your computer (file://), or use http://localhost or an https:// link - not an http:// IP address.");
+    }
+    this.off.innerHTML = this.offHTML;
+    const attempts = [
+      {video:{width:{ideal:640},height:{ideal:480},facingMode:"user"},audio:false},
+      {video:true,audio:false}
+    ];
+    let stream = null, lastErr = null;
+    for(const c of attempts){
+      try{ stream = await navigator.mediaDevices.getUserMedia(c); break; }
+      catch(e){ lastErr = e; if(["NotAllowedError","SecurityError","NotFoundError"].includes(e.name)) break; }
+    }
+    if(!stream){
+      const n = lastErr && lastErr.name;
+      if(n === "NotAllowedError" || n === "SecurityError")
+        throw new Error("Camera is blocked. Click the camera/lock icon in the address bar, set Camera to Allow, then reload. (If this page is inside a preview/iframe, open it in a normal browser tab.)");
+      if(n === "NotFoundError")    throw new Error("No camera was found on this device.");
+      if(n === "NotReadableError") throw new Error("Camera is being used by another app (Zoom, Meet, another tab...). Close it and try again.");
+      throw new Error("Could not start the camera: " + (lastErr && (lastErr.message || lastErr.name)));
+    }
+    this.stream = stream;
+    this.v.muted = true; this.v.setAttribute("playsinline", "");
+    this.v.srcObject = stream;
+    this.v.play().catch(()=>{});
+    for(let i = 0; i < 60 && !this.v.videoWidth; i++) await new Promise(r => setTimeout(r, 100));
+    if(!this.v.videoWidth){ this.stop(); throw new Error("Camera opened but no video was received. Close other apps using the camera and try again."); }
+    this.c.width = this.v.videoWidth; this.c.height = this.v.videoHeight;
+    this.box.classList.add("on");
+  }
+  stop(){
+    if(this.stream){ this.stream.getTracks().forEach(t => t.stop()); this.stream = null; }
+    this.v.srcObject = null;
+    this.box.classList.remove("on","scanning");
+    this.off.innerHTML = this.offHTML;
+    this.clear();
+  }
+  clear(){ this.c.getContext("2d").clearRect(0,0,this.c.width,this.c.height); }
+  get running(){ return !!this.stream; }
+  // Draw boxes. Video is mirrored by CSS, so x is flipped here (text stays readable).
+  draw(items){
+    const ctx = this.c.getContext("2d"), W = this.c.width;
+    ctx.clearRect(0,0,W,this.c.height);
+    items.forEach(({box, label, color}) => {
+      const x = W - (box.x + box.width), y = box.y, w = box.width, h = box.height, L = Math.min(26, w*0.25);
+      ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.lineCap = "round";
+      ctx.beginPath();
+      [[x,y,1,1],[x+w,y,-1,1],[x,y+h,1,-1],[x+w,y+h,-1,-1]].forEach(([cx,cy,dx,dy]) => {
+        ctx.moveTo(cx+dx*L, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy+dy*L);
+      });
+      ctx.stroke();
+      if(label){
+        ctx.font = "600 15px system-ui,sans-serif";
+        const tw = ctx.measureText(label).width + 14;
+        ctx.fillStyle = color; ctx.fillRect(x, y-26 < 0 ? y+h : y-26, tw, 24);
+        ctx.fillStyle = "#fff"; ctx.fillText(label, x+7, (y-26 < 0 ? y+h : y-26) + 17);
+      }
+    });
+  }
+}
+const camA = new Cam($("vidA"), $("cvA"), $("camA"));
+const camR = new Cam($("vidR"), $("cvR"), $("camR"));
+const detOpts = () => new faceapi.TinyFaceDetectorOptions({inputSize: usingCPU ? 320 : 416, scoreThreshold:0.4});
+
+/* ---------------- Matching ---------------- */
+function bestMatch(descriptor){
+  let best = null, bestDist = Infinity;
+  for(const s of Store.students){
+    for(const d of s.descriptors){
+      const dist = faceapi.euclideanDistance(descriptor, d);
+      if(dist < bestDist){ bestDist = dist; best = s; }
+    }
+  }
+  return bestDist <= MATCH_THRESHOLD ? {student: best, dist: bestDist} : {student: null, dist: bestDist};
+}
+
+// Is this face already registered (under ANY name)? Returns the existing student or null.
+function findDuplicateFace(descriptor){
+  let best = null, bestDist = Infinity;
+  for(const s of Store.students){
+    for(const d of s.descriptors){
+      const dist = faceapi.euclideanDistance(descriptor, d);
+      if(dist < bestDist){ bestDist = dist; best = s; }
+    }
+  }
+  return bestDist <= DUP_THRESHOLD ? best : null;
+}
+
+/* ---------------- Attendance ---------------- */
+function markPresent(student, method = "face"){
+  const k = dateKey();
+  if(method === "face" && blockReason(k)) return false;   // holiday / outside allowed time
+  Store.attendance[k] = Store.attendance[k] || {};
+  if(Store.attendance[k][student.id]) return false;       // already marked today
+  Store.attendance[k][student.id] = {time: timeNow(), method};
+  Store.save();
+  return true;
+}
+
+const liveMarked = [];            // this camera session
+const streak = {};                // studentId -> consecutive matched frames
+
+/* ---- Liveness (anti-photo): a real person must BLINK before attendance is marked ----
+   A printed / passport photo or a photo held in front of the camera never blinks. */
+const liveness = {};              // studentId -> {open, closed, blinked, last}
+const LIVE_FORGET_MS = 4000;      // forget state if the face disappears for this long
+function eyeAR(pts){              // Eye Aspect Ratio from 6 eye landmarks
+  const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  return (d(pts[1], pts[5]) + d(pts[2], pts[4])) / (2 * d(pts[0], pts[3]));
+}
+function updateLiveness(id, lm){
+  const ear = (eyeAR(lm.getLeftEye()) + eyeAR(lm.getRightEye())) / 2;
+  const st = liveness[id] || (liveness[id] = {open: ear, closed: false, blinked: false, last: 0});
+  st.last = Date.now();
+  if(st.blinked) return true;
+  if(!st.closed){
+    st.open = Math.max(ear, st.open * 0.98 + ear * 0.02);   // track the "eyes open" level
+    if(ear < st.open * 0.72) st.closed = true;               // eyes closing
+  }else if(ear > st.open * 0.85){                            // eyes opened again = one full blink
+    st.blinked = true;
+  }
+  return st.blinked;
+}
+let attendLoop = null, attendBusy = false;
+
+async function attendTick(){
+  if(attendBusy || !camA.running || !modelsReady) return;
+  const br = blockReason();
+  if(br){ stopAttendance(); $("aHint").textContent = "⛔ " + br; toast("⛔ Attendance stopped: " + br, "warn"); return; }
+  attendBusy = true;
+  try{
+    const results = await faceapi.detectAllFaces(camA.v, detOpts()).withFaceLandmarks().withFaceDescriptors();
+    const seen = new Set(), drawItems = [];
+    for(const r of results){
+      const m = bestMatch(r.descriptor);
+      if(m.student){
+        const s = m.student; seen.add(s.id);
+        streak[s.id] = (streak[s.id] || 0) + 1;
+        const already = !!(Store.attendance[dateKey()] || {})[s.id];
+        const live = already || updateLiveness(s.id, r.landmarks);   // blink check (anti-photo)
+        if(streak[s.id] >= CONFIRM_FRAMES && live && !already){
+          if(markPresent(s)){
+            liveMarked.unshift({s, time: timeNow()});
+            toast(`✅ ${s.name} marked present`);
+            beep();
+            $("fDate").value = dateKey();      // Records page shows today
+            renderAll();                       // dashboard, records, student list, low-attendance list update instantly
+          }
+        }
+        const ok = already || (streak[s.id] >= CONFIRM_FRAMES && live);
+        const label = ok ? `${s.name} ✓` : (live ? `${s.name}…` : `${s.name} · 👁 Please blink`);
+        drawItems.push({box:r.detection.box, label, color: ok ? "#16a34a" : "#f59e0b"});
+      }else{
+        drawItems.push({box:r.detection.box, label:"Unknown", color:"#dc2626"});
+      }
+    }
+    Object.keys(streak).forEach(id => { if(!seen.has(id)) streak[id] = 0; });
+    const nowMs = Date.now();
+    Object.keys(liveness).forEach(id => { if(nowMs - liveness[id].last > LIVE_FORGET_MS) delete liveness[id]; });
+    camA.draw(drawItems);
+    $("aHint").textContent = results.length ? `${results.length} face(s) detected.` : "No face detected. Move closer and face the camera.";
+  }catch(e){ console.error('tick', e.message); }
+  attendBusy = false;
+}
+
+async function startAttendance(){
+  if(!modelsReady){ toast("AI models are still loading. Please wait a moment.", "warn"); return; }
+  if(!Store.students.length){ toast("Register at least one student first.", "warn"); return; }
+  const blocked = blockReason();
+  if(blocked){ toast("⛔ " + blocked, "warn"); $("aHint").textContent = "⛔ " + blocked; return; }
+  try{ await camA.start(); }catch(e){ camA.fail(e.message); toast(e.message, "err"); return; }
+  camA.box.classList.add("scanning");
+  $("aStart").disabled = true; $("aStop").disabled = false;
+  attendLoop = setInterval(attendTick, 100);   // fast loop so quick blinks are not missed
+}
+function stopAttendance(){
+  clearInterval(attendLoop); attendLoop = null;
+  camA.stop();
+  $("aStart").disabled = false; $("aStop").disabled = true;
+  $("aHint").textContent = "Tip: good light on your face and looking straight at the camera gives the best result.";
+}
+function renderLive(){
+  const el = $("liveList");
+  if(!liveMarked.length){ el.innerHTML = `<div class="empty"><span class="big">👀</span>Nobody marked yet in this session.</div>`; return; }
+  el.innerHTML = liveMarked.map(({s,time}) => `
+    <div class="item">${avatarHTML(s)}<div class="grow"><div class="nm">${esc(s.name)}</div><div class="mt">${esc(s.roll)} · ${esc(s.cls || "-")}</div></div>
+    <div style="text-align:right"><span class="tag p">Present</span><div class="mt">${time}</div></div></div>`).join("");
+}
+
+/* ---------------- Registration ---------------- */
+let registering = false;
+function snapshot(video){
+  const c = document.createElement("canvas"), side = Math.min(video.videoWidth, video.videoHeight);
+  c.width = c.height = 96;
+  c.getContext("2d").drawImage(video, (video.videoWidth-side)/2, (video.videoHeight-side)/2, side, side, 0, 0, 96, 96);
+  return c.toDataURL("image/jpeg", 0.7);
+}
+async function startRegCamera(){
+  try{ await camR.start(); $("rCapture").disabled = false; $("rStart").disabled = true; }
+  catch(e){ camR.fail(e.message); toast(e.message, "err"); }
+}
+async function captureStudent(){
+  const name = $("rName").value.trim(), father = $("rFather").value.trim(), roll = $("rRoll").value.trim(),
+        enroll = $("rEnroll").value.trim(), mobile = $("rMobile").value.trim(), email = $("rEmail").value.trim(),
+        address = $("rAddress").value.trim(), cls = $("rClass").value.trim();
+  if(!name || !father || !roll || !enroll || !mobile || !email || !address){ toast("Please fill all the details (name, father's name, roll no., enrollment no., mobile, Gmail, address).", "warn"); return; }
+  if(!/^[6-9]\d{9}$/.test(mobile)){ toast("Enter a valid 10-digit mobile number.", "warn"); return; }
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ toast("Enter a valid Gmail / email address.", "warn"); return; }
+  if(Store.students.some(s => s.roll.toLowerCase() === roll.toLowerCase())){ toast("This roll number is already registered.", "err"); return; }
+  if(Store.students.some(s => (s.enroll || "").toLowerCase() === enroll.toLowerCase())){ toast("This enrollment number is already registered.", "err"); return; }
+  if(!modelsReady){ toast("AI models are still loading (or failed). Check the status at the top.", "warn"); return; }
+  if(!camR.running){ toast("Start the camera first.", "warn"); return; }
+  if(registering) return;
+  registering = true; $("rCapture").disabled = true;
+
+  try{
+    const descriptors = []; let photo = null, tries = 0;
+    $("rProg").style.width = "0%";
+    while(descriptors.length < SAMPLES_NEEDED && tries < 60 && camR.running){
+      tries++;
+      const faces = await faceapi.detectAllFaces(camR.v, detOpts()).withFaceLandmarks().withFaceDescriptors();
+      if(faces.length === 1){
+        descriptors.push(faces[0].descriptor);
+        if(!photo) photo = snapshot(camR.v);
+        camR.draw([{box:faces[0].detection.box, label:`Sample ${descriptors.length}/${SAMPLES_NEEDED}`, color:"#4f46e5"}]);
+        $("rProg").style.width = (descriptors.length / SAMPLES_NEEDED * 100) + "%";
+        $("rHint").textContent = `Captured ${descriptors.length} of ${SAMPLES_NEEDED}. Turn your head slightly…`;
+        await new Promise(r => setTimeout(r, 450));
+      }else{
+        camR.clear();
+        $("rHint").textContent = faces.length === 0 ? "No face found. Look at the camera." : "More than one face found. Only one person should be in view.";
+        await new Promise(r => setTimeout(r, 250));
+      }
+    }
+    if(descriptors.length < SAMPLES_NEEDED){
+      $("rProg").style.width = "0%";
+      toast("Could not capture the face properly. Try again with better light.", "err"); return;
+    }
+    // Duplicate check: the SAME registered student must match several of the samples (one lucky frame is not enough)
+    let dup = null, dupHits = 0;
+    for(const st of Store.students){
+      let hits = 0;
+      for(const d of descriptors){
+        const dist = Math.min(...st.descriptors.map(x => faceapi.euclideanDistance(d, x)));
+        if(dist <= DUP_THRESHOLD) hits++;
+      }
+      if(hits > dupHits){ dupHits = hits; dup = st; }
+    }
+    if(dup && dupHits >= DUP_MIN_SAMPLES){
+      $("rProg").style.width = "0%";
+      $("rHint").textContent = `⚠️ This face matches ${dup.name} (${dup.roll}).`;
+      toast(`❌ Already registered! This face is already registered as "${dup.name}" (${dup.roll}).`, "err");
+      return;
+    }
+    Store.students.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+      name, father, roll, enroll, mobile, email, address, cls, photo,
+      descriptors: descriptors.map(d => Array.from(d)),
+      created: dateKey()
+    });
+    Store.save();
+    toast(`🎉 ${name} registered successfully!`);
+    ["rName","rFather","rRoll","rEnroll","rMobile","rEmail","rAddress","rClass"].forEach(id => $(id).value = "");
+    $("rProg").style.width = "0%";
+    $("rHint").textContent = "Done! You can register another student or go to Take Attendance.";
+    camR.clear(); renderAll();
+  }catch(e){
+    console.error("register", e);
+    $("rProg").style.width = "0%";
+    toast("Registration error: " + (e.message || e), "err");
+  }finally{
+    registering = false;
+    $("rCapture").disabled = !camR.running;
+  }
+}
+
+/* ---------------- Dashboard ---------------- */
+function renderDash(){
+  const k = dateKey(), total = Store.students.length;
+  const todayMap = Store.attendance[k] || {};
+  const present = Store.students.filter(s => todayMap[s.id]);
+  $("sTotal").textContent = total;
+  $("sPresent").textContent = present.length;
+  $("sAbsent").textContent = total - present.length;
+  $("sRate").textContent = total ? Math.round(present.length/total*100) + "%" : "0%";
+  $("todayLabel").textContent = prettyDate(k);
+  const dayMsg = blockReason(), db = $("dayBanner");
+  if(dayMsg){ db.textContent = "ℹ️ Today: " + dayMsg; db.classList.add("show"); } else db.classList.remove("show");
+
+  $("todayList").innerHTML = present.length
+    ? present.sort((a,b) => todayMap[b.id].time.localeCompare(todayMap[a.id].time)).map(s => `
+      <div class="item">${avatarHTML(s)}<div class="grow"><div class="nm">${esc(s.name)}</div><div class="mt">${esc(s.roll)} · ${esc(s.cls || "-")}</div></div>
+      <div style="text-align:right"><span class="tag p">Present</span><div class="mt">${todayMap[s.id].time}</div></div></div>`).join("")
+    : `<div class="empty"><span class="big">🌅</span>${total ? "No one has been marked present yet today." : "Welcome! Start by registering your first student."}</div>`;
+
+  // last 7 days chart
+  const days = [];
+  for(let i = 6; i >= 0; i--){ const d = new Date(); d.setDate(d.getDate()-i); days.push(d); }
+  const counts = days.map(d => Object.keys(Store.attendance[dateKey(d)] || {}).filter(id => Store.students.some(s => s.id === id)).length);
+  const max = Math.max(1, ...counts, total);
+  $("weekChart").innerHTML = days.map((d,i) => `
+    <div class="bar"><b>${counts[i]}</b><i style="height:${Math.max(4, counts[i]/max*100)}%"></i>
+    <span>${d.toLocaleDateString(undefined,{weekday:"short"})}</span></div>`).join("");
+}
+
+/* ---------------- Records ---------------- */
+function renderRecords(){
+  const k = $("fDate").value || dateKey(), q = $("fSearch").value.trim().toLowerCase();
+  const map = Store.attendance[k] || {};
+  const rows = Store.students.filter(s => !q || s.name.toLowerCase().includes(q) || s.roll.toLowerCase().includes(q));
+  $("recEmpty").style.display = Store.students.length ? "none" : "block";
+  const off = dayOffReason(k);
+  $("recBody").innerHTML = rows.map(s => {
+    const r = map[s.id];
+    return `<tr>
+      <td><div style="display:flex;align-items:center;gap:10px">${avatarHTML(s)}<b>${esc(s.name)}</b></div></td>
+      <td>${esc(s.roll)}</td><td>${esc(s.cls || "-")}</td>
+      <td><span class="tag ${r ? "p" : "a"}">${r ? "Present" : (off ? "Holiday" : "Absent")}</span></td>
+      <td>${r ? r.time + (r.method === "manual" ? " (manual)" : "") : "-"}</td>
+      <td>${r ? `<span class="mt" title="Attendance once marked cannot be changed">🔒 Locked</span>` : (off ? `<span class="mt">🎉 ${esc(off)}</span>` : `<button class="btn sm ok" data-toggle="${s.id}">Mark present</button>`)}</td></tr>`;
+  }).join("");
+}
+function toggleAttendance(id){
+  const k = $("fDate").value || dateKey();
+  Store.attendance[k] = Store.attendance[k] || {};
+  // Once attendance is marked it is locked and can never be changed or removed
+  const off = dayOffReason(k);
+  if(off && !Store.attendance[k][id]){ toast("Cannot mark attendance: " + off, "warn"); return; }
+  if(Store.attendance[k][id]){ toast("Attendance is already marked and locked.", "warn"); return; }
+  Store.attendance[k][id] = {time: timeNow(), method: "manual"};
+  Store.save(); renderAll();
+}
+function attendancePercent(id){
+  const days = Object.keys(Store.attendance);
+  if(!days.length) return null;
+  const present = days.filter(d => Store.attendance[d][id]).length;
+  return Math.round(present / days.length * 100);
+}
+function renderStudents(){
+  const el = $("stuList");
+  if(!Store.students.length){ el.innerHTML = `<div class="empty"><span class="big">🎓</span>No students yet. Use “Register Student” to add one.</div>`; return; }
+  el.innerHTML = Store.students.map(s => {
+    const p = attendancePercent(s.id);
+    return `<div class="item">${avatarHTML(s)}
+      <div class="grow"><div class="nm">${esc(s.name)}</div>
+        <div class="mt">Father: ${esc(s.father || "-")} · Roll: ${esc(s.roll)} · Enrollment: ${esc(s.enroll || "-")}</div>
+        <div class="mt">📱 ${esc(s.mobile || "-")} · ✉️ ${esc(s.email || "-")}</div>
+        <div class="mt">📍 ${esc(s.address || "-")}</div>
+        <div class="mt">${esc(s.cls || "-")} · Registered ${s.created}</div></div>
+      <span class="tag ${p === null || p >= 75 ? "p" : "a"}">${p === null ? "New" : p + "%"}</span>
+      <button class="btn sm ghost" data-edit="${s.id}">✏️ Edit</button>
+      <button class="btn sm danger" data-del="${s.id}">Delete</button></div>`;
+  }).join("");
+}
+/* ---------------- Edit student ---------------- */
+let editingId = null;
+const EDIT_FIELDS = {eName:"name", eFather:"father", eRoll:"roll", eEnroll:"enroll", eMobile:"mobile", eEmail:"email", eAddress:"address", eClass:"cls"};
+function openEdit(id){
+  const s = Store.students.find(x => x.id === id); if(!s) return;
+  editingId = id;
+  Object.entries(EDIT_FIELDS).forEach(([el, key]) => $(el).value = s[key] || "");
+  $("editModal").classList.add("show");
+  $("eName").focus();
+}
+function closeEdit(){ editingId = null; $("editModal").classList.remove("show"); }
+function saveEdit(){
+  const s = Store.students.find(x => x.id === editingId); if(!s){ closeEdit(); return; }
+  const v = {}; Object.entries(EDIT_FIELDS).forEach(([el, key]) => v[key] = $(el).value.trim());
+  if(!v.name || !v.father || !v.roll || !v.enroll || !v.mobile || !v.email || !v.address){ toast("Please fill all the required details.", "warn"); return; }
+  if(!/^[6-9]\d{9}$/.test(v.mobile)){ toast("Enter a valid 10-digit mobile number.", "warn"); return; }
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)){ toast("Enter a valid Gmail / email address.", "warn"); return; }
+  const others = Store.students.filter(x => x.id !== s.id);
+  if(others.some(x => x.roll.toLowerCase() === v.roll.toLowerCase())){ toast("This roll number belongs to another student.", "err"); return; }
+  if(others.some(x => (x.enroll || "").toLowerCase() === v.enroll.toLowerCase())){ toast("This enrollment number belongs to another student.", "err"); return; }
+  Object.assign(s, v);
+  Store.save(); closeEdit(); renderAll(); toast("✅ Student details updated.");
+}
+function deleteStudent(id){
+  const s = Store.students.find(x => x.id === id);
+  if(!s || !confirm(`Delete ${s.name} and all their attendance records?`)) return;
+  Store.mem.students = Store.students.filter(x => x.id !== id);
+  Object.keys(Store.attendance).forEach(d => { delete Store.attendance[d][id]; if(!Object.keys(Store.attendance[d]).length) delete Store.attendance[d]; });
+  Store.save(); renderAll(); toast("Student deleted.", "warn");
+}
+function exportCSV(){
+  if(!Store.students.length){ toast("Nothing to export yet.", "warn"); return; }
+  const days = Object.keys(Store.attendance).sort();
+  if(!days.length){ toast("No attendance has been taken yet.", "warn"); return; }
+  const q = v => `"${String(v).replace(/"/g,'""')}"`;
+  const lines = [["Date","Roll No","Enrollment No","Name","Father's Name","Mobile","Gmail","Address","Class","Status","Time"].map(q).join(",")];
+  days.forEach(d => Store.students.forEach(s => {
+    const r = Store.attendance[d][s.id];
+    lines.push([d, s.roll, s.enroll || "", s.name, s.father || "", s.mobile || "", s.email || "", s.address || "", s.cls || "", r ? "Present" : "Absent", r ? r.time : ""].map(q).join(","));
+  }));
+  const blob = new Blob(["﻿" + lines.join("\n")], {type:"text/csv;charset=utf-8"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = `attendance-${dateKey()}.csv`; a.click(); URL.revokeObjectURL(a.href);
+  toast("CSV downloaded.");
+}
+
+/* ---------------- PDF report ---------------- */
+const PDF_CDNS = [
+  ["https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js", "https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"],
+  ["https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js", "https://unpkg.com/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"],
+  ["https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js", "https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"]
+];
+const pdfReady = () => window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API && window.jspdf.jsPDF.API.autoTable;
+async function loadPDFLib(){
+  if(pdfReady()) return true;
+  for(const [core, table] of PDF_CDNS){
+    try{
+      if(!(window.jspdf && window.jspdf.jsPDF)) await loadScript(core);
+      await loadScript(table);
+      if(pdfReady()) return true;
+    }catch(e){ console.warn("PDF lib source failed:", core, e); }
+  }
+  return false;
+}
+async function downloadPDF(){
+  if(!Store.students.length){ toast("No students registered yet.", "warn"); return; }
+  const btn = $("pdfBtn"); btn.disabled = true;
+  try{
+    if(!(await loadPDFLib())){ toast("Could not load the PDF library. Check your internet and try again.", "err"); return; }
+    const k = $("fDate").value || dateKey(), map = Store.attendance[k] || {};
+    const q = $("fSearch").value.trim().toLowerCase();
+    const list = Store.students.filter(s => !q || s.name.toLowerCase().includes(q) || s.roll.toLowerCase().includes(q));
+    if(!list.length){ toast("No students match the current search.", "warn"); return; }
+    const presentCount = list.filter(s => map[s.id]).length, total = list.length;
+    const rate = Math.round(presentCount / total * 100);
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({unit: "pt", format: "a4"});
+    const W = doc.internal.pageSize.getWidth();
+
+    // Header band
+    doc.setFillColor(79, 70, 229); doc.rect(0, 0, W, 70, "F");
+    doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.setFontSize(20);
+    doc.text("FaceMark - Attendance Report", 40, 34);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(11);
+    doc.text(prettyDate(k), 40, 54);
+
+    // Summary
+    doc.setTextColor(30); doc.setFontSize(11);
+    doc.text(`Total students: ${total}`, 40, 98);
+    doc.text(`Present: ${presentCount}`, 190, 98);
+    doc.text(`Absent: ${total - presentCount}`, 290, 98);
+    doc.text(`Attendance: ${rate}%`, 390, 98);
+
+    const body = list.map((s, i) => {
+      const r = map[s.id], p = attendancePercent(s.id);
+      return [i + 1, s.name, s.father || "-", s.roll, s.enroll || "-", s.mobile || "-", r ? "Present" : "Absent",
+              r ? r.time + (r.method === "manual" ? " (manual)" : "") : "-",
+              p === null ? "-" : p + "%"];
+    });
+    doc.autoTable({
+      startY: 114,
+      head: [["#", "Name", "Father's Name", "Roll no.", "Enrollment", "Mobile", "Status", "Time", "Overall %"]],
+      body,
+      styles: {fontSize: 8.5, cellPadding: 5},
+      headStyles: {fillColor: [79, 70, 229], textColor: 255},
+      alternateRowStyles: {fillColor: [244, 246, 252]},
+      columnStyles: {0: {cellWidth: 28}},
+      didParseCell: d => {
+        if(d.section === "body" && d.column.index === 6){
+          d.cell.styles.fontStyle = "bold";
+          d.cell.styles.textColor = d.cell.raw === "Present" ? [22, 163, 74] : [220, 38, 38];
+        }
+      },
+      didDrawPage: () => {
+        const H = doc.internal.pageSize.getHeight();
+        doc.setFontSize(9); doc.setTextColor(120);
+        doc.text("Generated by FaceMark on " + new Date().toLocaleString(), 40, H - 20);
+        doc.text("Page " + doc.internal.getNumberOfPages(), W - 40, H - 20, {align: "right"});
+      }
+    });
+    doc.save(`attendance-report-${k}.pdf`);
+    toast("PDF downloaded.");
+  }catch(e){
+    console.error("pdf", e);
+    toast("Could not create the PDF: " + (e.message || e), "err");
+  }finally{
+    btn.disabled = false;
+  }
+}
+
+/* ---------------- Settings: time limit, holidays, notices, bulk message ---------------- */
+function dayOffReason(k = dateKey()){
+  const h = Store.settings.holidays.find(x => x.date === k);
+  if(h) return "Holiday" + (h.reason ? " - " + h.reason : "");
+  const [y, m, d] = k.split("-").map(Number);
+  if(Store.settings.sundayOff && new Date(y, m-1, d).getDay() === 0) return "Sunday (weekly off)";
+  return null;
+}
+function blockReason(k = dateKey()){
+  const off = dayOffReason(k); if(off) return off;
+  const S = Store.settings;
+  if(k === dateKey() && S.limitOn){
+    const n = new Date(), cur = pad(n.getHours()) + ":" + pad(n.getMinutes());
+    if(cur < S.start) return `Attendance opens at ${S.start}`;
+    if(cur > S.end)   return `Attendance time is over (closed at ${S.end})`;
+  }
+  return null;
+}
+function openLink(url, newTab){
+  const a = document.createElement("a"); a.href = url;
+  if(newTab){ a.target = "_blank"; a.rel = "noopener"; }
+  document.body.appendChild(a); a.click(); a.remove();
+}
+async function copyText(text, label){
+  try{ await navigator.clipboard.writeText(text); toast(label + " copied."); }
+  catch(e){
+    const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); toast(label + " copied."); }catch(_){ toast("Could not copy.", "err"); }
+    ta.remove();
+  }
+}
+const tel10 = m => String(m || "").replace(/\D/g, "").slice(-10);
+const enc = encodeURIComponent;
+function mailLink(to, bcc, subject, body){
+  return "mailto:" + (to || "") + "?" + (bcc ? "bcc=" + enc(bcc) + "&" : "") + "subject=" + enc(subject) + "&body=" + enc(body);
+}
+function smsLink(nums, body){ return "sms:" + nums.map(n => "+91" + n).join(",") + "?body=" + enc(body); }
+function waLink(num, body){ return "https://wa.me/91" + num + "?text=" + enc(body); }
+function fillTemplate(tpl, s, pct){
+  return tpl.replace(/\{name\}/g, () => s.name).replace(/\{father\}/g, () => s.father || "Parent")
+            .replace(/\{roll\}/g, () => s.roll || "").replace(/\{percent\}/g, () => pct)
+            .replace(/\{threshold\}/g, () => Store.settings.threshold);
+}
+function lowStudents(){
+  const t = Store.settings.threshold;
+  return Store.students.map(s => ({s, p: attendancePercent(s.id)})).filter(x => x.p !== null && x.p < t);
+}
+function renderHolidays(){
+  const hs = [...Store.settings.holidays].sort((a, b) => a.date.localeCompare(b.date));
+  $("hList").innerHTML = hs.length ? hs.map(h => `
+    <div class="item"><div class="grow"><div class="nm">${esc(prettyDate(h.date))}</div><div class="mt">${esc(h.reason || "Holiday")}</div></div>
+    <button class="btn sm danger" data-hdel="${esc(h.date)}">Remove</button></div>`).join("")
+    : `<div class="empty"><span class="big">🎉</span>No holidays added yet.</div>`;
+}
+function renderLow(){
+  const low = lowStudents(), t = Store.settings.threshold;
+  $("lowTitle").textContent = `Students below ${t}% (${low.length})`;
+  ["nSendAll", "lowCopyMails", "lowCopyNums"].forEach(id => $(id).disabled = !low.length);
+  $("lowList").innerHTML = low.length ? low.map(({s, p}) => `
+    <div class="item">${avatarHTML(s)}
+      <div class="grow"><div class="nm">${esc(s.name)} <span class="tag a">${p}%</span> ${["mail","sms","wa"].filter(c => noticeSent[c + ":" + s.id]).map(c => `<span class="tag p">✔ ${c === "mail" ? "Email" : c === "sms" ? "SMS" : "WhatsApp"} sent</span>`).join(" ")}</div>
+        <div class="mt">${esc(s.roll)} · 📱 ${esc(s.mobile || "-")} · ✉️ ${esc(s.email || "-")}</div>
+        <div class="btnrow" style="margin-top:6px">
+          <button class="btn sm ghost" data-act="mail" data-id="${s.id}">✉️ Email</button>
+          <button class="btn sm ghost" data-act="sms" data-id="${s.id}">💬 SMS</button>
+          <button class="btn sm ghost" data-act="wa" data-id="${s.id}">🟢 WhatsApp</button>
+        </div></div></div>`).join("")
+    : `<div class="empty"><span class="big">👍</span>${Store.students.length ? "No student is below the limit." : "No students yet."}</div>`;
+}
+function renderSettings(){
+  const S = Store.settings;
+  $("sLimitOn").checked = S.limitOn; $("sStart").value = S.start; $("sEnd").value = S.end;
+  $("sSunday").checked = S.sundayOff; $("sThresh").value = S.threshold; $("sTemplate").value = S.template;
+  renderHolidays(); renderLow();
+}
+$("gearBtn").onclick = () => showView("settings");
+$("saveTiming").onclick = () => {
+  const limitOn = $("sLimitOn").checked, start = $("sStart").value || "09:00", end = $("sEnd").value || "17:00";
+  if(limitOn && start >= end){ toast("Opening time must be before closing time.", "warn"); return; }
+  Object.assign(Store.settings, {limitOn, start, end, sundayOff: $("sSunday").checked});
+  Store.save(); renderDash(); renderRecords(); toast("Time settings saved.");
+};
+$("hAdd").onclick = () => {
+  const date = $("hDate").value, reason = $("hReason").value.trim();
+  if(!date){ toast("Pick a holiday date.", "warn"); return; }
+  if(Store.settings.holidays.some(h => h.date === date)){ toast("This date is already a holiday.", "warn"); return; }
+  if(Store.attendance[date] && Object.keys(Store.attendance[date]).length &&
+     !confirm("Attendance was already marked on this date. Existing records stay locked. Add holiday anyway?")) return;
+  Store.settings.holidays.push({date, reason});
+  Store.save(); $("hDate").value = ""; $("hReason").value = "";
+  renderHolidays(); renderDash(); renderRecords(); toast("Holiday added.");
+};
+$("hList").onclick = e => {
+  const b = e.target.closest("[data-hdel]"); if(!b) return;
+  Store.settings.holidays = Store.settings.holidays.filter(h => h.date !== b.dataset.hdel);
+  Store.save(); renderHolidays(); renderDash(); renderRecords(); toast("Holiday removed.", "warn");
+};
+$("saveNotice").onclick = () => {
+  const t = parseInt($("sThresh").value, 10), tpl = $("sTemplate").value.trim();
+  if(!(t >= 1 && t <= 100)){ toast("Minimum attendance must be between 1 and 100.", "warn"); return; }
+  if(!tpl){ toast("Notice message cannot be empty.", "warn"); return; }
+  Store.settings.threshold = t; Store.settings.template = tpl;
+  Store.save(); renderLow(); renderStudents(); toast("Notice settings saved.");
+};
+/* ---- Low attendance page: personalised notices (each student gets their OWN name / % ) ---- */
+const noticeSent = {};            // "channel:studentId" -> true (this session)
+let noticeQueue = null;           // {ch, ids, i}
+const noticeText = x => fillTemplate(Store.settings.template, x.s, x.p + "%");
+function sendNoticeOne(x, ch){
+  const msg = noticeText(x), num = tel10(x.s.mobile);
+  if(ch === "mail"){ if(!x.s.email) return false; openLink(mailLink(x.s.email, "", "Low attendance notice", msg)); }
+  else if(!num) return false;
+  else if(ch === "sms") openLink(smsLink([num], msg));
+  else openLink(waLink(num, msg), true);
+  noticeSent[ch + ":" + x.s.id] = true;
+  return true;
+}
+const ejReady = () => { const S = Store.settings; return !!(S.ejService && S.ejTemplate && S.ejKey); };
+async function emailJSSend(x){
+  const S = Store.settings;
+  const r = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({service_id: S.ejService, template_id: S.ejTemplate, user_id: S.ejKey,
+      template_params: {to_email: x.s.email, to_name: x.s.name, subject: "Low attendance notice", message: noticeText(x)}})
+  });
+  if(!r.ok) throw new Error(await r.text());
+}
+function renderQueue(){
+  const q = $("nQueue");
+  if(!noticeQueue){ q.classList.remove("show"); return; }
+  if(noticeQueue.i >= noticeQueue.ids.length){ noticeQueue = null; q.classList.remove("show"); renderLow(); toast("✅ All notices done."); return; }
+  const x = lowStudents().find(v => v.s.id === noticeQueue.ids[noticeQueue.i]);
+  if(!x){ noticeQueue.i++; renderQueue(); return; }
+  $("nQText").textContent = `Notice ${noticeQueue.i + 1} of ${noticeQueue.ids.length}: ${x.s.name} (${x.p}%)`;
+  q.classList.add("show");
+}
+$("nOpen").onclick = () => {
+  if(!noticeQueue) return;
+  const x = lowStudents().find(v => v.s.id === noticeQueue.ids[noticeQueue.i]);
+  if(x) sendNoticeOne(x, noticeQueue.ch);
+  noticeQueue.i++; renderLow(); renderQueue();
+};
+$("nSkip").onclick = () => { if(noticeQueue){ noticeQueue.i++; renderQueue(); } };
+$("nStop").onclick = () => { noticeQueue = null; renderQueue(); };
+$("nSendAll").onclick = async () => {
+  const list = lowStudents(), ch = $("nChannel").value;
+  if(!list.length){ toast("No student is below the limit.", "warn"); return; }
+  if(ch === "mail" && ejReady()){
+    if(!confirm(`Send an email notice automatically to ${list.length} student(s)? Each one gets a message with their own name and attendance %.`)) return;
+    const btn = $("nSendAll"); btn.disabled = true;
+    let ok = 0; const failed = [];
+    for(const x of list){
+      if(!x.s.email){ failed.push(x.s.name); continue; }
+      try{ await emailJSSend(x); noticeSent["mail:" + x.s.id] = true; ok++; }catch(e){ console.warn("emailjs", e); failed.push(x.s.name); }
+      renderLow();
+    }
+    btn.disabled = false;
+    toast(`✉️ Emails sent: ${ok}` + (failed.length ? ` · Failed: ${failed.join(", ")}` : ""), failed.length ? "warn" : "");
+    return;
+  }
+  const ids = list.filter(x => ch === "mail" ? x.s.email : tel10(x.s.mobile)).map(x => x.s.id);
+  if(!ids.length){ toast("No contact details found for these students.", "warn"); return; }
+  noticeQueue = {ch, ids, i: 0}; renderQueue();
+};
+$("lowList").onclick = e => {
+  const b = e.target.closest("[data-act]"); if(!b) return;
+  const x = lowStudents().find(v => v.s.id === b.dataset.id); if(!x) return;
+  if(!sendNoticeOne(x, b.dataset.act)) toast("No " + (b.dataset.act === "mail" ? "email" : "mobile number") + " saved for this student.", "warn");
+  else renderLow();
+};
+$("saveEj").onclick = () => {
+  Object.assign(Store.settings, {ejService: $("ejService").value.trim(), ejTemplate: $("ejTemplate").value.trim(), ejKey: $("ejKey").value.trim()});
+  Store.save(); toast("Email setup saved.");
+};
+const emailsOf = list => list.map(s => s.email).filter(Boolean);
+const numsOf   = list => list.map(s => tel10(s.mobile)).filter(n => n.length === 10);
+$("lowCopyMails").onclick = () => copyText(emailsOf(lowStudents().map(x => x.s)).join(", "), "Emails");
+$("lowCopyNums").onclick  = () => copyText(numsOf(lowStudents().map(x => x.s)).join(", "), "Numbers");
+function msgReady(){
+  const body = $("mBody").value.trim();
+  if(!Store.students.length){ toast("No students registered yet.", "warn"); return null; }
+  if(!body){ toast("Type a message first.", "warn"); return null; }
+  return body;
+}
+$("mMailAll").onclick = () => { const b = msgReady(); if(!b) return; const e = emailsOf(Store.students);
+  e.length ? openLink(mailLink("", e.join(","), $("mSubject").value.trim() || "Notice", b)) : toast("No emails found.", "warn"); };
+$("mSmsAll").onclick = () => { const b = msgReady(); if(!b) return; const n = numsOf(Store.students);
+  n.length ? openLink(smsLink(n, b)) : toast("No mobile numbers found.", "warn"); };
+$("mCopyMails").onclick = () => copyText(emailsOf(Store.students).join(", "), "Emails");
+$("mCopyNums").onclick  = () => copyText(numsOf(Store.students).join(", "), "Numbers");
+
+/* ---------------- Navigation ---------------- */
+function showView(id){
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === id));
+  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("active", b.dataset.view === id));
+  if(id !== "attend" && camA.running) stopAttendance();
+  if(id !== "register" && camR.running){ camR.stop(); $("rCapture").disabled = true; $("rStart").disabled = false; }
+  if(id === "records") renderRecords();
+  if(id === "settings") renderSettings();
+  if(id === "low"){
+    $("ejService").value = Store.settings.ejService; $("ejTemplate").value = Store.settings.ejTemplate; $("ejKey").value = Store.settings.ejKey;
+    renderLow(); renderQueue();
+  }
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+function renderAll(){ renderDash(); renderRecords(); renderStudents(); renderLive(); renderLow(); }
+
+/* ---------------- Wire up ---------------- */
+document.querySelectorAll("#nav button").forEach(b => b.onclick = () => showView(b.dataset.view));
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => showView(b.dataset.go));
+$("aStart").onclick = startAttendance;
+$("aStop").onclick = stopAttendance;
+$("rStart").onclick = startRegCamera;
+$("rCapture").onclick = captureStudent;
+$("fDate").value = dateKey();
+$("fDate").onchange = renderRecords;
+$("fSearch").oninput = renderRecords;
+$("exportBtn").onclick = exportCSV;
+$("pdfBtn").onclick = downloadPDF;
+$("recBody").onclick = e => { const b = e.target.closest("[data-toggle]"); if(b) toggleAttendance(b.dataset.toggle); };
+$("stuList").onclick  = e => {
+  const ed = e.target.closest("[data-edit]"); if(ed){ openEdit(ed.dataset.edit); return; }
+  const b = e.target.closest("[data-del]");    if(b) deleteStudent(b.dataset.del);
+};
+$("eSave").onclick = saveEdit;
+$("eCancel").onclick = closeEdit;
+$("editModal").onclick = e => { if(e.target === $("editModal")) closeEdit(); };
+document.addEventListener("keydown", e => { if(e.key === "Escape" && editingId) closeEdit(); });
+window.addEventListener("beforeunload", () => { camA.stop(); camR.stop(); });
+
+Store.load();
+renderAll();
+if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+  showError(window.isSecureContext
+    ? "This browser has no camera support. Use the latest Chrome, Edge or Firefox."
+    : "Camera is disabled because this page is not on a secure address. Open the file directly (file://) or use http://localhost / https://. An http://192.168.x.x style address will NOT work.");
+}else if(window.top !== window.self){
+  showError("This page is running inside a frame/preview, where the browser usually blocks the camera. Open the HTML file in a normal browser tab.");
+}
+loadModels();
+</script>
+</body>
+</html>
